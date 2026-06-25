@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+  <title>信用卡管家</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#007aff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="卡管家">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif; background: #f2f2f7; color: #1c1c1e; min-height: 100vh; }
+
+    /* HEADER */
+    .header { background: white; padding: 48px 20px 0; border-bottom: 1px solid rgba(0,0,0,0.08); position: sticky; top: 0; z-index: 100; }
+    .header-title { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 14px; }
+    .tabs { display: flex; }
+    .tab-btn { flex: 1; padding: 11px 8px; text-align: center; font-size: 15px; cursor: pointer; border-bottom: 2px solid transparent; color: #8e8e93; font-weight: 500; transition: all 0.2s; user-select: none; }
+    .tab-btn.active { color: #007aff; border-bottom-color: #007aff; font-weight: 600; }
+
+    /* CONTENT */
+    .content { padding: 16px; max-width: 520px; margin: 0 auto; padding-bottom: 56px; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* LEGEND */
+    .legend { display: flex; gap: 7px; margin-bottom: 16px; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 5px; background: white; padding: 5px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* USAGE CARDS */
+    .usage-card { background: white; border-radius: 14px; padding: 13px 15px; margin-bottom: 9px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.07); }
+    .usage-emoji { font-size: 24px; flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: #f2f2f7; border-radius: 11px; }
+    .usage-info { flex: 1; min-width: 0; }
+    .usage-category { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+    .usage-reason { font-size: 12px; color: #8e8e93; line-height: 1.4; }
+    .card-badge { flex-shrink: 0; padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 700; color: white; letter-spacing: 0.1px; text-align: center; min-width: 58px; }
+    .badge-cfu  { background: #1a6cda; }
+    .badge-csp  { background: #0d2d62; }
+    .badge-amex { background: #b8973a; }
+    .badge-rh   { background: #00c805; }
+
+    /* SUMMARY ROW */
+    .summary-row { display: flex; gap: 10px; margin-bottom: 4px; }
+
+    /* MONTH CARD */
+    .month-card { flex: 1; border-radius: 16px; padding: 15px; color: white; background: linear-gradient(135deg, #007aff, #5856d6); }
+    .mc-label { font-size: 11px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .month-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .nav-btn { background: rgba(255,255,255,0.2); border: none; color: white; border-radius: 50%; width: 24px; height: 24px; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .nav-btn:active { background: rgba(255,255,255,0.35); }
+    .nav-btn:disabled { opacity: 0.3; cursor: default; }
+    .month-name { font-size: 16px; font-weight: 700; flex: 1; text-align: center; }
+    .mc-items { display: flex; flex-direction: column; gap: 6px; }
+    .mc-item { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+    .mc-color-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; opacity: 0.9; }
+    .mc-item-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; }
+    .mc-item-dot.done { background: white; color: #007aff; }
+    .mc-item-dot.undone { background: rgba(255,255,255,0.25); }
+    .mc-item-name { opacity: 0.95; flex: 1; }
+    .mc-item-name.done { text-decoration: line-through; opacity: 0.45; }
+    .mc-item-amt { font-weight: 700; opacity: 0.9; font-size: 11px; }
+    /* Quarterly legend */
+    .qtr-legend { display: flex; gap: 10px; margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.2); }
+    .qtr-legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; opacity: 0.85; }
+    .qtr-legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    /* clickable qtr box */
+    .qtr-box { cursor: pointer; transition: background 0.15s; }
+    .qtr-box:active { background: rgba(255,255,255,0.35); }
+
+    /* QUARTER CARD */
+    .qtr-summary-card { flex: 1; border-radius: 16px; padding: 15px; color: white; background: linear-gradient(135deg, #34c759, #28a046); }
+    .qsc-label { font-size: 11px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .qsc-title { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+    .qtr-boxes { display: flex; gap: 5px; }
+    .qtr-box { flex: 1; background: rgba(255,255,255,0.18); border-radius: 10px; padding: 7px 4px 6px; text-align: center; }
+    .qtr-box.is-current { outline: 2px solid rgba(255,255,255,0.7); outline-offset: 1px; }
+    .qtr-box-label { font-size: 11px; font-weight: 700; margin-bottom: 5px; }
+    .qtr-micro-dots { display: flex; justify-content: center; gap: 4px; }
+    .micro-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.6); }
+    .micro-dot.filled { border-color: transparent; }
+    .micro-dot.resy     { background: #fff; }
+    .micro-dot.lulu     { background: #ffd60a; }
+    .micro-dot.resy-bg  { background: rgba(255,255,255,0.2); }
+    .micro-dot.lulu-bg  { background: rgba(255,214,10,0.3); }
+
+    /* SECTION LABEL */
+    .section-label { font-size: 12px; font-weight: 600; color: #8e8e93; text-transform: uppercase; letter-spacing: 0.8px; margin: 20px 4px 8px; }
+
+    /* QUARTER GROUP */
+    .qtr-group { margin-bottom: 12px; }
+    .qtr-header { display: flex; align-items: center; gap: 8px; padding: 7px 4px 5px; margin-bottom: 4px; }
+    .qtr-title-txt { font-size: 14px; font-weight: 600; color: #3c3c43; }
+    .qtr-range { font-size: 12px; color: #8e8e93; }
+    .qtr-cur-badge { margin-left: auto; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 10px; background: #007aff; color: white; }
+
+    /* BENEFIT CARDS */
+    .benefit-card { background: white; border-radius: 14px; padding: 13px 15px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.07); cursor: pointer; transition: transform 0.1s, opacity 0.1s; user-select: none; }
+    .benefit-card:active { transform: scale(0.98); opacity: 0.85; }
+    .benefit-card.is-done { background: #f9f9f9; }
+    .check-circle { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #d1d1d6; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+    .check-circle.done { background: #34c759; border-color: #34c759; }
+    .check-circle.done::after { content: '✓'; color: white; font-size: 13px; font-weight: 800; line-height: 1; }
+    .benefit-info { flex: 1; min-width: 0; }
+    .benefit-name { font-size: 15px; font-weight: 500; }
+    .benefit-name.done { color: #c7c7cc; text-decoration: line-through; }
+    .benefit-action { font-size: 12px; color: #8e8e93; margin-top: 3px; line-height: 1.3; }
+    .benefit-right { flex-shrink: 0; text-align: right; }
+    .benefit-amount { font-size: 16px; font-weight: 700; color: #34c759; }
+    .benefit-amount.done { color: #c7c7cc; }
+    .benefit-card-tag { font-size: 10px; color: #c7c7cc; margin-top: 2px; }
+
+    /* RESET */
+    .reset-btn { display: block; width: 100%; margin-top: 24px; padding: 14px; background: white; color: #ff3b30; border: none; border-radius: 14px; font-size: 15px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.07); }
+    .reset-btn:active { opacity: 0.7; }
+    .note { font-size: 12px; color: #8e8e93; text-align: center; margin-top: 12px; line-height: 1.5; }
+
+    /* SAVINGS INFO CARD */
+    .info-card { background: white; border-radius: 14px; padding: 16px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.07); }
+    .info-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+    .info-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f2f2f7; font-size: 14px; }
+    .info-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .info-label { color: #8e8e93; }
+    .info-val { font-weight: 600; }
+    .info-val.green { color: #34c759; }
+    .info-val.red   { color: #ff3b30; }
+    .rec-box { background: #f0fdf4; border: 1.5px solid #34c759; border-radius: 12px; padding: 13px 14px; margin-top: 10px; font-size: 13px; line-height: 1.6; color: #1c1c1e; }
+    .rec-box strong { color: #1a7f37; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">💳 信用卡管家</div>
+  <div class="tabs">
+    <div class="tab-btn active" onclick="switchTab(0)">刷哪张卡</div>
+    <div class="tab-btn" onclick="switchTab(1)">福利追踪</div>
+    <div class="tab-btn" onclick="switchTab(2)">储蓄建议</div>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- ═══ PAGE 1: WHICH CARD ═══ -->
+  <div class="page active" id="page-0">
+    <div style="margin-top:16px"></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#00c805"></div>Robinhood Gold</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1a6cda"></div>Freedom Unlimited</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#0d2d62"></div>Sapphire Preferred</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#b8973a"></div>Amex Platinum</div>
+    </div>
+    <div id="usage-list"></div>
+  </div>
+
+  <!-- ═══ PAGE 2: BENEFITS ═══ -->
+  <div class="page" id="page-1">
+    <div style="margin-top:16px"></div>
+
+    <div class="summary-row">
+      <!-- Monthly -->
+      <div class="month-card">
+        <div class="mc-label">每月福利</div>
+        <div class="month-nav">
+          <button class="nav-btn" id="btn-prev" onclick="changeMonth(-1)">‹</button>
+          <div class="month-name" id="sum-month-label">—</div>
+          <button class="nav-btn" id="btn-next" onclick="changeMonth(1)">›</button>
+        </div>
+        <div class="mc-items" id="mc-items"></div>
+      </div>
+
+      <!-- Quarterly overview -->
+      <div class="qtr-summary-card">
+        <div class="qsc-label">每季度福利</div>
+        <div class="qsc-title">全年概览</div>
+        <div class="qtr-boxes" id="qtr-boxes"></div>
+        <div class="qtr-legend">
+          <div class="qtr-legend-item"><div class="qtr-legend-dot" style="background:white"></div>Resy</div>
+          <div class="qtr-legend-item"><div class="qtr-legend-dot" style="background:#ffd60a"></div>lululemon</div>
+        </div>
+        <div style="font-size:10px;opacity:0.6;margin-top:5px;">点击季度跳转 ↓</div>
+      </div>
+    </div>
+
+    <div class="section-label">🔁 每月</div>
+    <div id="monthly-list"></div>
+
+    <div class="section-label">📆 每季度</div>
+    <div id="quarterly-list"></div>
+
+    <div class="section-label">📅 每年</div>
+    <div id="annual-list"></div>
+
+    <button class="reset-btn" onclick="resetAll()">清空所有记录</button>
+    <div class="note">每月福利按月自动重置 · 每季度福利按季自动重置 · 数据保存在本地浏览器</div>
+  </div>
+
+  <!-- ═══ PAGE 3: SAVINGS ═══ -->
+  <div class="page" id="page-2">
+    <div style="margin-top:16px"></div>
+
+    <div class="info-card">
+      <h3>💰 储蓄利率对比</h3>
+      <div class="info-row">
+        <span class="info-label">Chase 储蓄账户</span>
+        <span class="info-val red">0.01% APY</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Robinhood Gold 现金账户</span>
+        <span class="info-val green">3.35% APY</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Robinhood Gold 月费</span>
+        <span class="info-val">$5/月（$50/年）</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">FDIC保险</span>
+        <span class="info-val">✓ 最高$2.25M</span>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <h3>📊 存$10,000一年能赚多少</h3>
+      <div class="info-row">
+        <span class="info-label">Chase（0.01%）</span>
+        <span class="info-val red">约 $1</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Robinhood（3.35%）</span>
+        <span class="info-val green">约 $335</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">减去Gold年费（已有卡可摊销）</span>
+        <span class="info-val">$50/年</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">净收益差距</span>
+        <span class="info-val green">+$284/年</span>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <h3>🏦 建议方案</h3>
+      <div class="rec-box">
+        <strong>推荐：把储蓄放到 Robinhood Gold 现金账户。</strong><br><br>
+        你已经在用Robinhood Gold卡（$5/月），这笔月费已经在刷卡返点里赚回来了。储蓄账户不额外收费。<br><br>
+        <strong>建议分配：</strong><br>
+        • Chase Checking：留1–2个月日常开销（$3,000–$5,000），用于支付账单和日常消费<br>
+        • Robinhood 现金账户：其余储蓄放这里，躺着吃3.35%利息<br><br>
+        <strong>注意：</strong>Robinhood不是传统银行，APY会随美联储利率变化。目前3.35%远超Chase的0.01%，差距显著。
+      </div>
+    </div>
+
+    <div class="info-card">
+      <h3>💳 Robinhood Gold 卡返点</h3>
+      <div class="info-row">
+        <span class="info-label">所有消费（无上限）</span>
+        <span class="info-val green">3% 现金返还</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Robinhood Travel Portal</span>
+        <span class="info-val green">5% 现金返还</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">年费</span>
+        <span class="info-val">无（Gold订阅已含）</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">境外手续费</span>
+        <span class="info-val green">无</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">返现方式</span>
+        <span class="info-val">存入Robinhood券商账户</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════ DATA ═══════
+
+const usageData = [
+  { emoji:'🍽️', category:'餐厅用餐',           badge:'csp',  label:'Sapphire', reason:'3x UR积分，可转United/Hyatt里程，实际价值约4.5–6%；若在Resy餐厅且本季$100额度未用，优先刷Amex' },
+  { emoji:'⛽',  category:'加油站 / EV充电',    badge:'csp',  label:'Sapphire', reason:'3x UR积分（2026新增），高于Robinhood的3%现金' },
+  { emoji:'🛒',  category:'超市 / 买菜',        badge:'rh',   label:'Robinhood', reason:'3%无上限现金返还，大幅优于Freedom Unlimited的1.5%' },
+  { emoji:'👕',  category:'日常购物（衣服/鞋）', badge:'rh',  label:'Robinhood', reason:'3%现金返还兜底，其他卡对普通购物仅1–1.5%' },
+  { emoji:'🏋️', category:'lululemon',          badge:'amex', label:'Amex',     reason:'季度$75信用额度，消费后自动退款，相当于免费' },
+  { emoji:'✈️',  category:'机票 / 高档酒店',   badge:'amex', label:'Amex',     reason:'5x积分（须通过AmexTravel.com预订）' },
+  { emoji:'🏨',  category:'普通酒店',           badge:'csp',  label:'Sapphire', reason:'通过Chase Travel订；年度$100酒店信用可抵扣' },
+  { emoji:'🚗',  category:'Uber / Uber Eats',  badge:'amex', label:'Amex',     reason:'$15/月Uber Cash自动到账（12月$20），无需手动操作' },
+  { emoji:'📺',  category:'流媒体订阅',         badge:'amex', label:'Amex',     reason:'$25/月数字娱乐信用（Disney+/Paramount+/YouTube TV等）' },
+  { emoji:'💊',  category:'药店（Pharmacy）',  badge:'cfu',  label:'Freedom',  reason:'3%现金返还（与Robinhood持平，但直接抵账单更方便）' },
+  { emoji:'🌍',  category:'境外消费',           badge:'rh',   label:'Robinhood', reason:'无境外手续费 + 3%返现；Amex境外接受度低，其他卡视情况' },
+  { emoji:'🔀',  category:'其他所有消费',       badge:'rh',   label:'Robinhood', reason:'3%兜底，远超Freedom Unlimited的1.5%' },
+];
+
+const monthlyBenefits = [
+  { id:'uber_cash',   card:'Amex Platinum', name:'Uber Cash',     amount:'$15', color:'#ff9f0a', action:'每月自动发放到Uber账户，打车或Uber Eats消费用掉' },
+  { id:'digital_ent', card:'Amex Platinum', name:'数字娱乐信用', amount:'$25', color:'#bf5af2', action:'确认Disney+/YouTube TV/Hulu等订阅绑定Amex付款' },
+];
+
+// 季度福利：两个，顺序固定（微点颜色对应）
+const quarterlyBenefits = [
+  { id:'resy',      card:'Amex Platinum', name:'Resy餐厅信用',  amount:'$100', dotClass:'resy', action:'在Resy App订位的餐厅用Amex付账，消费后自动退款' },
+  { id:'lululemon', card:'Amex Platinum', name:'lululemon信用', amount:'$75',  dotClass:'lulu', action:'lululemon官网或实体店（非Outlet）用Amex购买，需先Enroll' },
+];
+
+const annualBenefits = [
+  { id:'csp_hotel',    card:'Sapphire Preferred', name:'酒店信用（CSP）',              amount:'$100', action:'通过Chase Travel订酒店，账单周年日刷新' },
+  { id:'apple_tv',     card:'Sapphire Preferred', name:'Apple TV+ 免费1年',            amount:'$156', action:'登录Chase账户激活，需在2026年12月31日前完成' },
+  { id:'tsa',          card:'Sapphire Preferred', name:'TSA PreCheck / Global Entry', amount:'$120', action:'申请或续期时用CSP支付（每4年一次）' },
+  { id:'equinox',      card:'Amex Platinum',      name:'Equinox健身信用',              amount:'$300', action:'Equinox会员费确认用Amex付，需先Enroll' },
+  { id:'fhr_h1',       card:'Amex Platinum',      name:'FHR酒店信用（上半年 1–6月）', amount:'$300', action:'通过AmexTravel订Fine Hotels或Hotel Collection' },
+  { id:'fhr_h2',       card:'Amex Platinum',      name:'FHR酒店信用（下半年 7–12月）',amount:'$300', action:'通过AmexTravel订Fine Hotels或Hotel Collection' },
+  { id:'airline',      card:'Amex Platinum',      name:'航空附加费信用',               amount:'$200', action:'先在Amex选定一家航空，行李费/座位升级费自动退款' },
+  { id:'clear',        card:'Amex Platinum',      name:'CLEAR+ 会员信用',              amount:'$209', action:'CLEAR+机场安检通道年费，用Amex付后自动退款' },
+  { id:'walmart_plus', card:'Amex Platinum',      name:'Walmart+ 信用',               amount:'$155', action:'Walmart+年费或月费用Amex付，需先Enroll' },
+  { id:'oura',         card:'Amex Platinum',      name:'Oura Ring 信用',              amount:'$200', action:'Oura Ring购买或订阅用Amex付，需先Enroll' },
+];
+
+// ═══════ TIME ═══════
+const TODAY_YEAR  = new Date().getFullYear();
+const TODAY_MONTH = new Date().getMonth() + 1;
+const TODAY_QTR   = Math.ceil(TODAY_MONTH / 3);
+
+const MONTH_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+const QTR_RANGES  = ['1–3月','4–6月','7–9月','10–12月'];
+
+// Navigation state
+let viewYear  = TODAY_YEAR;
+let viewMonth = TODAY_MONTH;
+
+// ═══════ STORAGE ═══════
+function mKey(y, m, id) { return `cc_m_${y}_${m}_${id}`; }
+function qKey(y, q, id) { return `cc_q_${y}_${q}_${id}`; }
+function aKey(id)        { return `cc_a_${TODAY_YEAR}_${id}`; }
+
+function isDoneM(id)     { return localStorage.getItem(mKey(viewYear, viewMonth, id)) === '1'; }
+function isDoneQ(q, id)  { return localStorage.getItem(qKey(TODAY_YEAR, q, id)) === '1'; }
+function isDoneA(id)     { return localStorage.getItem(aKey(id)) === '1'; }
+
+function toggleM(id) {
+  const k = mKey(viewYear, viewMonth, id);
+  localStorage.getItem(k) === '1' ? localStorage.removeItem(k) : localStorage.setItem(k,'1');
+  render();
+}
+function toggleQ(q, id) {
+  const k = qKey(TODAY_YEAR, q, id);
+  localStorage.getItem(k) === '1' ? localStorage.removeItem(k) : localStorage.setItem(k,'1');
+  render();
+}
+function toggleA(id) {
+  const k = aKey(id);
+  localStorage.getItem(k) === '1' ? localStorage.removeItem(k) : localStorage.setItem(k,'1');
+  render();
+}
+
+function changeMonth(delta) {
+  viewMonth += delta;
+  if (viewMonth > 12) { viewMonth = 1;  viewYear++; }
+  if (viewMonth < 1)  { viewMonth = 12; viewYear--; }
+  // Don't go past current month
+  if (viewYear > TODAY_YEAR || (viewYear === TODAY_YEAR && viewMonth > TODAY_MONTH)) {
+    viewYear = TODAY_YEAR; viewMonth = TODAY_MONTH;
+  }
+  render();
+}
+
+function resetAll() {
+  if (!confirm('确定清空所有记录吗？')) return;
+  monthlyBenefits.forEach(b => {
+    for (let m = 1; m <= 12; m++) localStorage.removeItem(mKey(TODAY_YEAR, m, b.id));
+  });
+  [1,2,3,4].forEach(q => quarterlyBenefits.forEach(b => localStorage.removeItem(qKey(TODAY_YEAR, q, b.id))));
+  annualBenefits.forEach(b => localStorage.removeItem(aKey(b.id)));
+  render();
+}
+
+// ═══════ RENDER ═══════
+function switchTab(idx) {
+  document.querySelectorAll('.tab-btn').forEach((t,i) => t.classList.toggle('active', i===idx));
+  document.querySelectorAll('.page').forEach((p,i) => p.classList.toggle('active', i===idx));
+}
+
+function renderUsage() {
+  document.getElementById('usage-list').innerHTML = usageData.map(d => `
+    <div class="usage-card">
+      <div class="usage-emoji">${d.emoji}</div>
+      <div class="usage-info">
+        <div class="usage-category">${d.category}</div>
+        <div class="usage-reason">${d.reason}</div>
+      </div>
+      <div class="card-badge badge-${d.badge}">${d.label}</div>
+    </div>
+  `).join('');
+}
+
+function benefitRow(name, amount, action, card, done, onclick, dotColor) {
+  const dot = dotColor ? `<div style="width:8px;height:8px;border-radius:50%;background:${dotColor};flex-shrink:0;margin-right:-4px"></div>` : '';
+  return `
+    <div class="benefit-card ${done?'is-done':''}" onclick="${onclick}">
+      <div class="check-circle ${done?'done':''}"></div>
+      ${dot}
+      <div class="benefit-info">
+        <div class="benefit-name ${done?'done':''}">${name}</div>
+        <div class="benefit-action">${action}</div>
+      </div>
+      <div class="benefit-right">
+        <div class="benefit-amount ${done?'done':''}">${amount}</div>
+        <div class="benefit-card-tag">${card}</div>
+      </div>
+    </div>`;
+}
+
+function scrollToQtr(q) {
+  const el = document.getElementById(`qtr-section-${q}`);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function render() {
+  // ── Month nav
+  const atCurrent = (viewYear === TODAY_YEAR && viewMonth === TODAY_MONTH);
+  const monthLabel = viewYear === TODAY_YEAR
+    ? MONTH_NAMES[viewMonth - 1]
+    : `${MONTH_NAMES[viewMonth-1]} ${viewYear}`;
+  document.getElementById('sum-month-label').textContent = monthLabel;
+  document.getElementById('btn-next').disabled = atCurrent;
+
+  // ── Monthly per-item status in summary card
+  document.getElementById('mc-items').innerHTML = monthlyBenefits.map(b => {
+    const done = isDoneM(b.id);
+    return `<div class="mc-item">
+      <div class="mc-color-dot" style="background:${b.color}"></div>
+      <div class="mc-item-dot ${done ? 'done' : 'undone'}">${done ? '✓' : ''}</div>
+      <span class="mc-item-name ${done ? 'done' : ''}">${b.name}</span>
+      <span class="mc-item-amt">${b.amount}</span>
+    </div>`;
+  }).join('');
+
+  // ── Quarterly dots (always current year) — clickable → scroll to section
+  document.getElementById('qtr-boxes').innerHTML = [1,2,3,4].map(q => {
+    const isCur = q === TODAY_QTR;
+    const dots = quarterlyBenefits.map(b => {
+      const done = isDoneQ(q, b.id);
+      return done
+        ? `<div class="micro-dot filled ${b.dotClass}"></div>`
+        : `<div class="micro-dot ${b.dotClass}-bg"></div>`;
+    }).join('');
+    return `<div class="qtr-box ${isCur ? 'is-current' : ''}" onclick="scrollToQtr(${q})">
+      <div class="qtr-box-label">Q${q}</div>
+      <div class="qtr-micro-dots">${dots}</div>
+    </div>`;
+  }).join('');
+
+  // ── Monthly list (with color dots)
+  document.getElementById('monthly-list').innerHTML =
+    monthlyBenefits.map(b =>
+      benefitRow(b.name, b.amount, b.action, b.card, isDoneM(b.id), `toggleM('${b.id}')`, b.color)
+    ).join('');
+
+  // ── Quarterly list (all 4, with IDs for scroll + color dots)
+  const RESY_COLOR = '#ffffff';
+  const LULU_COLOR = '#ffd60a';
+  const qColors = { resy: RESY_COLOR, lululemon: LULU_COLOR };
+
+  document.getElementById('quarterly-list').innerHTML = [1,2,3,4].map(q => {
+    const isCur = q === TODAY_QTR;
+    const rows = quarterlyBenefits.map(b =>
+      benefitRow(b.name, b.amount, b.action, b.card, isDoneQ(q, b.id), `toggleQ(${q},'${b.id}')`, qColors[b.id])
+    ).join('');
+    return `<div class="qtr-group" id="qtr-section-${q}">
+      <div class="qtr-header">
+        <span class="qtr-title-txt">Q${q}</span>
+        <span class="qtr-range">${QTR_RANGES[q-1]}</span>
+        ${isCur ? '<span class="qtr-cur-badge">本季度</span>' : ''}
+      </div>
+      ${rows}
+    </div>`;
+  }).join('');
+
+  // ── Annual list
+  document.getElementById('annual-list').innerHTML =
+    annualBenefits.map(b =>
+      benefitRow(b.name, b.amount, b.action, b.card, isDoneA(b.id), `toggleA('${b.id}')`)
+    ).join('');
+}
+
+renderUsage();
+render();
+
+// ── Register Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
